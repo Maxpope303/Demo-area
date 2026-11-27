@@ -1,6 +1,6 @@
 package com.pharmacy.action;
 
-import com.opensymphony.xwork2.ActionSupport;
+import org.apache.struts2.ActionSupport;
 import com.pharmacy.model.Medicine;
 import com.pharmacy.repository.MedicineRepository;
 
