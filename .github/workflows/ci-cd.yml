@@ -4,9 +4,9 @@ name: CI/CD
 
 on:
   push:
-    branches: [main, demo-modernized, demo-java8-baseline]
+    branches: [master, main, demo-modernized, demo-java8-baseline]
   pull_request:
-    branches: [main, demo-modernized, demo-java8-baseline]
+    branches: [master, main, demo-modernized, demo-java8-baseline]
   workflow_dispatch:
 
 concurrency:
@@ -75,7 +75,7 @@ jobs:
   deploy-prod:
     name: Deploy to Production
     needs: deploy-dev
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
