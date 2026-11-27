@@ -1,8 +1,13 @@
 name: Auto-fix with Bob
 
-# When "CI/CD" fails, Bob reads the failed logs, proposes a fix, and we verify it with
-# `mvn verify`. If it passes, a PR is opened against the failing branch for human review.
-# Bob never pushes to the failing branch directly.
+# DORMANT BY DEFAULT. Bob is part of the pipeline but does nothing until you opt in:
+#   - Manual:    Actions -> "Auto-fix with Bob" -> Run workflow -> enter the failed run id
+#   - Automatic: set repo variable BOB_AUTOFIX_ENABLED=true (Settings -> Secrets and variables
+#                -> Actions -> Variables). Bob then reacts to every failed "CI/CD" run.
+#
+# When active, Bob reads the failed logs and proposes a fix, we verify it with `mvn verify`,
+# and a PR is opened against the failing branch for human review. Bob never pushes to the
+# failing branch directly.
 #
 # NOTE: workflow_run only fires for workflows that exist on the default branch (master).
 
@@ -10,6 +15,11 @@ on:
   workflow_run:
     workflows: ["CI/CD"]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID of the failed CI/CD run to fix"
+        required: true
 
 permissions:
   contents: write
@@ -17,31 +27,39 @@ permissions:
   actions: write
 
 concurrency:
-  group: auto-fix-${{ github.event.workflow_run.head_branch }}
+  group: auto-fix-${{ github.event.workflow_run.head_branch || inputs.run_id }}
   cancel-in-progress: false
 
 jobs:
   fix:
     name: Bob fixes the failed run
-    # - only failures
-    # - never for forks (this job has secrets + write token)
-    # - never for our own fix branches (prevents fix -> fail -> fix loops)
+    # Manual runs always go. Automatic runs need BOB_AUTOFIX_ENABLED=true and must be:
+    #  - a failure
+    #  - from this repo (never forks: this job has secrets + a write token)
+    #  - not one of our own fix branches (prevents fix -> fail -> fix loops)
     if: >
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      !startsWith(github.event.workflow_run.head_branch, 'bob-fix/')
+      github.event_name == 'workflow_dispatch' ||
+      (vars.BOB_AUTOFIX_ENABLED == 'true' &&
+       github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       !startsWith(github.event.workflow_run.head_branch, 'bob-fix/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      RUN_ID: ${{ github.event.workflow_run.id }}
-      FAILED_SHA: ${{ github.event.workflow_run.head_sha }}
-      BASE_BRANCH: ${{ github.event.workflow_run.head_branch }}
-      FIX_BRANCH: bob-fix/${{ github.event.workflow_run.id }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
     steps:
+      - name: Resolve failed run
+        id: run
+        run: |
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --json headSha,headBranch,url,headRepository,conclusion > run.json
+          jq -r '"sha=\(.headSha)\nbranch=\(.headBranch)\nurl=\(.url)"' run.json >> "$GITHUB_OUTPUT"
+          echo "Run conclusion: $(jq -r .conclusion run.json)"
+
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ steps.run.outputs.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -75,7 +93,8 @@ jobs:
       - name: Guard - changes must exist and stay out of .github/
         id: changes
         run: |
-          git add -A -- . ':!failure.log'
+          rm -f failure.log run.json
+          git add -A
           if git diff --cached --quiet; then
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
             echo "Bob made no changes."
@@ -98,6 +117,11 @@ jobs:
 
       - name: Open fix PR
         if: steps.changes.outputs.has_changes == 'true'
+        env:
+          BASE_BRANCH: ${{ steps.run.outputs.branch }}
+          FAILED_SHA: ${{ steps.run.outputs.sha }}
+          RUN_URL: ${{ steps.run.outputs.url }}
+          FIX_BRANCH: bob-fix/${{ github.event.workflow_run.id || inputs.run_id }}
         run: |
           git config user.name "bob-autofix[bot]"
           git config user.email "bob-autofix@users.noreply.github.com"
@@ -112,8 +136,6 @@ jobs:
           Verified with \`mvn verify\` before opening. **Review before merging.**"
           # Pushes made with GITHUB_TOKEN do not trigger workflows; dispatch CI explicitly.
           gh workflow run ci-cd.yml --ref "$FIX_BRANCH"
-        env:
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
 
       - name: Explain when no PR was opened
         if: always() && steps.changes.outputs.has_changes != 'true'
