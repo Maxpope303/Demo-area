@@ -1,9 +1,11 @@
 package com.pharmacy.model;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
 
 public class Prescription implements Serializable {
+    @Serial
     private static final long serialVersionUID = 1L;
     
     private String id;

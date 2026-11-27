@@ -76,7 +76,7 @@ public class MedicineRepositoryTest {
         // Then
         assertThat(results).isNotNull();
         assertThat(results).isNotEmpty();
-        assertThat(results.get(0).getName()).containsIgnoringCase(searchQuery);
+        assertThat(results.getFirst().getName()).containsIgnoringCase(searchQuery);
     }
     
     @Test

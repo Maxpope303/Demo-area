@@ -75,7 +75,7 @@ public class PrescriptionRepository {
         // SECURITY VULNERABILITY 2: SQL Injection vulnerability (simulated)
         // In a real database scenario, this would be: "SELECT * FROM prescriptions WHERE id = '" + id + "'"
         // This demonstrates lack of input validation/sanitization
-        System.out.println("DEBUG: Looking up prescription with unsanitized ID: " + id);
+        IO.println("DEBUG: Looking up prescription with unsanitized ID: " + id);
         return prescriptions.get(id);
     }
     

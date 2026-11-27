@@ -5,11 +5,14 @@ import com.pharmacy.model.Medicine;
 import com.pharmacy.model.Prescription;
 import com.pharmacy.repository.MedicineRepository;
 import com.pharmacy.repository.PrescriptionRepository;
+
+import java.io.Serial;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
 public class PrescriptionAction extends ActionSupport {
+    @Serial
     private static final long serialVersionUID = 1L;
     
     private String prescriptionId;

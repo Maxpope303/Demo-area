@@ -1,11 +1,12 @@
 package com.pharmacy.action;
 
 import java.io.IOException;
+import java.io.Serial;
 import java.util.List;
 import java.util.Map;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.ObjectUtils.Null;
 import org.apache.struts2.ServletActionContext;
@@ -18,8 +19,8 @@ import com.pharmacy.repository.OrderRepository;
 import com.pharmacy.repository.PrescriptionRepository;
 
 
-
 public class DashboardAction extends ActionSupport implements SessionAware {
+    @Serial
     private static final long serialVersionUID = 1L;
     
     private Map<String, Object> session;
@@ -77,7 +78,7 @@ public class DashboardAction extends ActionSupport implements SessionAware {
 
         // Add a message
         addActionMessage("You have been successfully logged out !!!");
-        System.out.println("Logout successfull");
+        IO.println("Logout successfull");
         return SUCCESS;
     }
     
